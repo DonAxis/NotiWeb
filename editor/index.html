@@ -164,7 +164,7 @@
         </div>
         <div class="campo" style="margin-top:10px;">
           <label for="edicion-contenido">Contenido</label>
-          <textarea id="edicion-contenido" rows="12"></textarea>
+          <textarea id="edicion-contenido" rows="12" maxlength="15000"></textarea>
         </div>
         <!-- Solo Territorio estudiantil: fotos de profesores/estudiantes que el editor mejora y vuelve a subir -->
         <div id="edicion-imagenes" class="solo-editor" style="display:none;">
@@ -198,7 +198,7 @@
       <!-- Zona de rechazo (toggle) -->
       <div id="zona-rechazo" class="zona-rechazo" style="display:none;">
         <p style="font-size:0.82rem; font-weight:700; color:#444; margin-bottom:0;">MOTIVO DEL RECHAZO</p>
-        <textarea id="motivo-rechazo" rows="3" placeholder="Explica al escritor qué debe corregir o mejorar..."></textarea>
+        <textarea id="motivo-rechazo" rows="3" maxlength="5000" placeholder="Explica al escritor qué debe corregir o mejorar..."></textarea>
         <div style="display:flex; gap:8px; margin-top:8px;">
           <button class="btn-primario btn-peligro" id="btn-confirmar-rechazo">Confirmar rechazo</button>
           <button class="btn-secundario"            id="btn-cancelar-rechazo">Cancelar</button>
@@ -273,6 +273,6 @@
 
   </main>
 
-  <script type="module" src="../js/editor.js?v=7"></script>
+  <script type="module" src="../js/editor.js?v=8"></script>
 </body>
 </html>

@@ -479,8 +479,8 @@ document.getElementById("btn-descargar-edicion-imagen2").addEventListener("click
 // La portada recorta la foto con proporciones distintas; el editor elige qué parte debe quedar a la vista.
 // Proporciones (ancho/alto) medidas en la portada a 960 px.
 const PREVIAS_ENCUADRE = [
-  { nombre: "Grande",  proporcion: 1.4 },  // Territorio principal, Últimas noticias principal, Explorar
-  { nombre: "Tarjeta", proporcion: 1.6 },  // carruseles (celular y "Te puede interesar")
+  { nombre: "Grande",  proporcion: 1.4 },  // Últimas noticias principal, Explorar
+  { nombre: "Tarjeta", proporcion: 1.6 },  // Territorio principal (PC) y carruseles (celular y "Te puede interesar")
   { nombre: "Pequeña", proporcion: 1.2 },  // Últimas noticias secundarias, miniaturas
 ];
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gaceta ILB</title>
-  <link rel="stylesheet" href="css/estilos.css?v=5">
+  <link rel="stylesheet" href="css/estilos.css?v=6">
   <!-- Red lenta: abre conexiones y baja Firebase en paralelo, sin esperar la cadena de imports -->
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://firebasestorage.googleapis.com">
@@ -38,6 +38,7 @@
       <!-- PC: la más reciente grande + columna con las anteriores (siempre visibles) -->
       <div class="territorio">
         <a id="territorio-principal" class="territorio-principal">
+          <div class="territorio-foto"></div>
           <div class="territorio-tarjeta">
             <h3 class="territorio-titulo"></h3>
             <p class="territorio-pie"><span class="territorio-fecha"></span> · <span class="territorio-leer">Leer más</span></p>
@@ -225,6 +226,6 @@
     <p>© 2026 Gaceta ILB — Instituto ILB</p>
   </footer>
 
-  <script type="module" src="js/articulos.js?v=5"></script>
+  <script type="module" src="js/articulos.js?v=6"></script>
 </body>
 </html>

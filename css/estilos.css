@@ -200,30 +200,41 @@ a {
 
 .territorio-sola { grid-template-columns: 1fr; }
 
+/* Foto y texto separados: el título ya no tapa la foto y la foto tiene la misma forma (16:10)
+   que en el carrusel del celular, así el encuadre del editor se ve igual en PC y en celular */
 .territorio-principal {
-  position: relative;
   display: flex;
-  align-items: flex-end;
-  min-height: 420px;
-  padding: 16px;
-  background-color: #ddd;
-  background-size: cover;
-  background-position: center;
+  flex-direction: column;
+  background-color: var(--blanco);
   color: inherit;
   text-decoration: none;
 }
 
-.territorio-principal { padding: 0; }
+.territorio-foto {
+  aspect-ratio: 16 / 10;
+  background-color: #ddd;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
 
-/* Ancha y pegada abajo: ocupa la menor altura posible para dejar ver la foto */
 .territorio-tarjeta {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 100%;
   padding: 14px 20px;
-  background-color: var(--blanco);
 }
+
+/* Una sola noticia: a todo lo ancho la foto mediría ~600 px de alto; foto a la izquierda, texto a la derecha */
+.territorio-sola .territorio-principal {
+  display: grid;
+  grid-template-columns: 62fr 38fr;
+}
+.territorio-sola .territorio-tarjeta {
+  justify-content: center;
+  padding: 24px;
+}
+.territorio-sola .territorio-titulo { font-size: 1.45rem; }
 
 .territorio-titulo {
   font-size: 1.25rem;
@@ -744,10 +755,6 @@ a {
    Celular horizontal: 2 columnas, carrusel 2 tarjetas
    ===================== */
 @media (max-width: 900px) and (orientation: landscape) {
-  .territorio-principal {
-    min-height: 300px;
-  }
-
   .grid-principal {
     grid-template-columns: 1fr 1fr;
     height: 280px;

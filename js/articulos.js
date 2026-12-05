@@ -99,7 +99,7 @@ async function cargarTerritorio() {
     // PC — principal
     const enlace = document.getElementById("territorio-principal");
     enlace.href = urlArticulo(principal);
-    pintarFondo(enlace, principal);
+    pintarFondo(enlace.querySelector(".territorio-foto"), principal);
     enlace.querySelector(".territorio-titulo").textContent   = principal.titulo;
     enlace.querySelector(".territorio-fecha").textContent    = fechaCorta(principal);
 
