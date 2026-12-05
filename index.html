@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gaceta ILB</title>
-  <link rel="stylesheet" href="css/estilos.css?v=2">
+  <link rel="stylesheet" href="css/estilos.css?v=3">
   <!-- Red lenta: abre conexiones y baja Firebase en paralelo, sin esperar la cadena de imports -->
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://firebasestorage.googleapis.com">
@@ -35,18 +35,19 @@
     <!-- Va primero por ser la sección prioritaria; oculta hasta que haya publicaciones (articulos.js) -->
     <section class="seccion" id="seccion-territorio" style="display:none;">
       <h2 class="seccion-titulo">TERRITORIO ESTUDIANTIL</h2>
+      <!-- PC: la más reciente grande + columna con las anteriores (siempre visibles) -->
       <div class="territorio">
         <a id="territorio-principal" class="territorio-principal">
-          <div class="territorio-imagen"></div>
-          <div class="territorio-texto">
+          <div class="territorio-tarjeta">
             <h3 class="territorio-titulo"></h3>
-            <p class="territorio-fecha"></p>
             <p class="territorio-extracto"></p>
-            <span class="territorio-leer">Leer más →</span>
+            <p class="territorio-pie"><span class="territorio-fecha"></span> · <span class="territorio-leer">Leer más</span></p>
           </div>
         </a>
         <ul id="territorio-lista" class="territorio-lista"></ul>
       </div>
+      <!-- Celular: carrusel de imagen + título; se asoma la siguiente tarjeta para que se note que hay más -->
+      <div id="territorio-carrusel" class="carrusel territorio-carrusel"></div>
     </section>
 
     <!-- SECCIÓN: ÚLTIMAS NOTICIAS -->
@@ -225,6 +226,6 @@
     <p>© 2026 Gaceta ILB — Instituto ILB</p>
   </footer>
 
-  <script type="module" src="js/articulos.js?v=2"></script>
+  <script type="module" src="js/articulos.js?v=3"></script>
 </body>
 </html>

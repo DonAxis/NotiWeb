@@ -565,6 +565,9 @@ function abrirFormVida(id, datos) {
   document.getElementById("error-vida-imagen").style.display  = "none";
   document.getElementById("error-vida-imagen2").style.display = "none";
 
+  document.getElementById("btn-descargar-vida-portada").style.display = datos.imagenURL  ? "inline-block" : "none";
+  document.getElementById("btn-descargar-vida-imagen2").style.display = datos.imagen2URL ? "inline-block" : "none";
+
   if (datos.imagenURL) {
     document.getElementById("vida-previa").src                        = datos.imagenURL;
     document.getElementById("vida-previa-contenedor").style.display   = "block";
@@ -608,6 +611,8 @@ document.getElementById("btn-nueva-vida").addEventListener("click", () => {
   document.getElementById("vida-previa2-contenedor").style.display   = "none";
   document.getElementById("btn-quitar-vida-portada").style.display   = "none";
   document.getElementById("btn-quitar-vida-imagen2").style.display   = "none";
+  document.getElementById("btn-descargar-vida-portada").style.display = "none";
+  document.getElementById("btn-descargar-vida-imagen2").style.display = "none";
   document.getElementById("error-vida-imagen").style.display         = "none";
   document.getElementById("error-vida-imagen2").style.display        = "none";
   document.getElementById("ayuda-vida-imagen").textContent           = "Obligatoria · JPG, PNG o WebP · Mín 600 × 400 px · Se optimiza automáticamente";
@@ -673,16 +678,19 @@ async function manejarCambioImagenVida(e, limite, checkDims, idError, idPrevia, 
 
 document.getElementById("vida-imagen").addEventListener("change", (e) => {
   quitarVidaPortada = false;
+  document.getElementById("btn-descargar-vida-portada").style.display = "none";
   manejarCambioImagenVida(e, LIMITE_PORTADA, true, "error-vida-imagen", "vida-previa", "vida-previa-contenedor");
 });
 
 document.getElementById("vida-imagen2").addEventListener("change", (e) => {
   quitarVidaImagen2 = false;
+  document.getElementById("btn-descargar-vida-imagen2").style.display = "none";
   manejarCambioImagenVida(e, LIMITE_DOC, false, "error-vida-imagen2", "vida-previa2", "vida-previa2-contenedor");
 });
 
 document.getElementById("btn-quitar-vida-portada").addEventListener("click", () => {
   quitarVidaPortada = true;
+  document.getElementById("btn-descargar-vida-portada").style.display = "none";
   document.getElementById("vida-imagen").value                      = "";
   document.getElementById("vida-previa").src                        = "";
   document.getElementById("vida-previa-contenedor").style.display   = "none";
@@ -692,10 +700,41 @@ document.getElementById("btn-quitar-vida-portada").addEventListener("click", () 
 
 document.getElementById("btn-quitar-vida-imagen2").addEventListener("click", () => {
   quitarVidaImagen2 = true;
+  document.getElementById("btn-descargar-vida-imagen2").style.display = "none";
   document.getElementById("vida-imagen2").value                     = "";
   document.getElementById("vida-previa2").src                       = "";
   document.getElementById("vida-previa2-contenedor").style.display  = "none";
   document.getElementById("btn-quitar-vida-imagen2").style.display  = "none";
+});
+
+// Descarga la imagen ya subida para mejorarla fuera y volver a subirla.
+// Si el bucket no permite fetch (CORS), se abre en otra pestaña para guardarla a mano.
+async function descargarImagen(url, titulo, sufijo) {
+  const base = String(titulo || "imagen").normalize("NFD").replace(/\p{M}/gu, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "imagen";
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(resp.status);
+    const blob = await resp.blob();
+    const ext  = { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg" }[blob.type] ?? "jpg";
+    const a    = document.createElement("a");
+    a.href     = URL.createObjectURL(blob);
+    a.download = `${base}${sufijo}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch {
+    window.open(url, "_blank", "noopener");
+  }
+}
+
+document.getElementById("btn-descargar-vida-portada").addEventListener("click", () => {
+  if (vidaEnEdicion?.datos?.imagenURL) descargarImagen(vidaEnEdicion.datos.imagenURL, vidaEnEdicion.datos.titulo, "-portada");
+});
+
+document.getElementById("btn-descargar-vida-imagen2").addEventListener("click", () => {
+  if (vidaEnEdicion?.datos?.imagen2URL) descargarImagen(vidaEnEdicion.datos.imagen2URL, vidaEnEdicion.datos.titulo, "-imagen2");
 });
 
 async function subirImagenVida(original) {

@@ -61,13 +61,18 @@ function pintarUltimas(articulos) {
   });
 }
 
-// --- TERRITORIO ESTUDIANTIL: la más reciente con extracto + 2 anteriores en lista ---
+// --- TERRITORIO ESTUDIANTIL ---
+// PC: la más reciente grande con extracto + hasta 4 anteriores en columna con miniatura.
+// Celular: carrusel solo imagen + título (el CSS decide cuál bloque se ve).
+const NUM_TERRITORIO    = 5;
 const PALABRAS_EXTRACTO = 30;
 
 function extracto(texto) {
   const palabras = String(texto ?? "").replace(/\*\*/g, "").split(/\s+/).filter(Boolean);
   return palabras.slice(0, PALABRAS_EXTRACTO).join(" ") + (palabras.length > PALABRAS_EXTRACTO ? "…" : "");
 }
+
+const urlArticulo = (a) => `articulo.html?id=${encodeURIComponent(a._id)}`;
 
 async function cargarTerritorio() {
   try {
@@ -76,30 +81,52 @@ async function cargarTerritorio() {
       where("estado", "==", "publicado"),
       where("categoria", "==", "vida_estudiantil"),
       orderBy("fechaPublicacion", "desc"),
-      limit(3)
+      limit(NUM_TERRITORIO)
     ));
     const articulos = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
     // Sin publicaciones la sección no aparece: un "Próximamente" hasta arriba se ve abandonado
     if (articulos.length === 0) return;
 
-    const [principal, ...resto] = articulos;
-    const enlace = document.getElementById("territorio-principal");
-    enlace.href = `articulo.html?id=${encodeURIComponent(principal._id)}`;
-    enlace.querySelector(".territorio-imagen").style.backgroundImage = fondo(principal.imagenURL);
-    enlace.querySelector(".territorio-titulo").textContent   = principal.titulo;
-    enlace.querySelector(".territorio-fecha").textContent    = fechaCorta(principal);
-    enlace.querySelector(".territorio-extracto").textContent = extracto(principal.contenido);
+    const [principal, ...anteriores] = articulos;
 
+    // PC — principal
+    const enlace = document.getElementById("territorio-principal");
+    enlace.href = urlArticulo(principal);
+    enlace.style.backgroundImage = fondo(principal.imagenURL);
+    enlace.querySelector(".territorio-titulo").textContent   = principal.titulo;
+    enlace.querySelector(".territorio-extracto").textContent = extracto(principal.contenido);
+    enlace.querySelector(".territorio-fecha").textContent    = fechaCorta(principal);
+
+    // PC — anteriores
     const lista = document.getElementById("territorio-lista");
-    if (resto.length === 0) {
+    if (anteriores.length === 0) {
       lista.remove();
+      document.querySelector(".territorio").classList.add("territorio-sola");
     } else {
-      lista.innerHTML = resto.map(a => `
-        <li><a href="articulo.html?id=${encodeURIComponent(a._id)}">
-          <span class="territorio-lista-titulo">${escaparHTML(a.titulo)}</span>
-          <span class="territorio-fecha">${escaparHTML(fechaCorta(a))}</span>
+      lista.innerHTML = anteriores.map(a => `
+        <li><a href="${urlArticulo(a)}">
+          <span class="territorio-miniatura" data-fondo="${escaparHTML(a._id)}"></span>
+          <span class="territorio-lista-texto">
+            <span class="territorio-lista-titulo">${escaparHTML(a.titulo)}</span>
+            <span class="territorio-fecha">${escaparHTML(fechaCorta(a))}</span>
+          </span>
         </a></li>`).join("");
     }
+
+    // Celular — carrusel
+    const carrusel = document.getElementById("territorio-carrusel");
+    carrusel.innerHTML = articulos.map(a => `
+      <a class="tarjeta" href="${urlArticulo(a)}">
+        <div class="tarjeta-imagen" data-fondo="${escaparHTML(a._id)}"></div>
+        <div class="tarjeta-cuerpo"><p class="tarjeta-titulo">${escaparHTML(a.titulo)}</p></div>
+      </a>`).join("");
+    if (articulos.length === 1) carrusel.classList.add("territorio-carrusel-una");
+
+    // backgroundImage va por style (no en el HTML): fondo() valida la URL y no admite entidades
+    const porId = Object.fromEntries(articulos.map(a => [a._id, a]));
+    document.querySelectorAll("#seccion-territorio [data-fondo]").forEach(el => {
+      el.style.backgroundImage = fondo(porId[el.dataset.fondo]?.imagenURL);
+    });
 
     document.getElementById("seccion-territorio").style.display = "";
   } catch (error) {

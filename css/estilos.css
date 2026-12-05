@@ -188,90 +188,114 @@ a {
 }
 
 /* =====================
-   TERRITORIO ESTUDIANTIL (más reciente con extracto + lista de títulos)
-   Mismo estilo que el resto de la portada: sin color propio a propósito
+   TERRITORIO ESTUDIANTIL
+   PC: principal grande (tarjeta blanca sobre la foto) + columna de anteriores con miniatura.
+   Celular: carrusel imagen + título. Mismo estilo que el resto de la portada: sin color propio a propósito
    ===================== */
 .territorio {
-  background-color: var(--blanco);
+  display: grid;
+  grid-template-columns: 62fr 38fr;
+  gap: 16px;
 }
 
+.territorio-sola { grid-template-columns: 1fr; }
+
 .territorio-principal {
-  display: grid;
-  grid-template-columns: 45fr 55fr;
-  min-height: 260px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 420px;
+  padding: 16px;
+  background-color: #ddd;
+  background-size: cover;
+  background-position: center;
   color: inherit;
   text-decoration: none;
 }
 
-.territorio-imagen {
-  background-size: cover;
-  background-position: center;
-  background-color: #ddd;
-}
-
-.territorio-texto {
+.territorio-tarjeta {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-width: 340px;
   padding: 20px;
+  background-color: var(--blanco);
 }
 
 .territorio-titulo {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
   color: var(--texto-oscuro);
 }
 
 .territorio-principal:hover .territorio-titulo { color: var(--rojo); }
+
+.territorio-extracto {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #555;
+}
+
+.territorio-pie {
+  font-size: 0.72rem;
+  color: #888;
+}
+
+.territorio-leer {
+  font-weight: 700;
+  color: var(--rojo);
+  text-transform: uppercase;
+}
 
 .territorio-fecha {
   font-size: 0.72rem;
   color: #888;
 }
 
-.territorio-extracto {
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: #444;
-}
-
-.territorio-leer {
-  margin-top: auto;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--rojo);
-}
-
 .territorio-lista {
   list-style: none;
-  border-top: 1px solid var(--gris-borde);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
-
-.territorio-lista li + li { border-top: 1px solid var(--gris-borde); }
 
 .territorio-lista a {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
   gap: 12px;
-  padding: 12px 20px;
   color: var(--texto-oscuro);
   text-decoration: none;
 }
 
-.territorio-lista a:hover .territorio-lista-titulo { color: var(--rojo); }
+.territorio-miniatura {
+  flex: 0 0 110px;
+  height: 84px;
+  background-color: #ddd;
+  background-size: cover;
+  background-position: center;
+}
+
+.territorio-lista-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
 
 .territorio-lista-titulo {
   font-size: 0.9rem;
-  font-weight: 600;
-  min-width: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.territorio-lista .territorio-fecha { flex-shrink: 0; }
+.territorio-lista a:hover .territorio-lista-titulo { color: var(--rojo); }
+
+/* El carrusel solo existe en celular */
+.territorio-carrusel { display: none; }
 
 /* =====================
    TE PUEDE INTERESAR
@@ -723,6 +747,10 @@ a {
    Celular horizontal: 2 columnas, carrusel 2 tarjetas
    ===================== */
 @media (max-width: 900px) and (orientation: landscape) {
+  .territorio-principal {
+    min-height: 300px;
+  }
+
   .grid-principal {
     grid-template-columns: 1fr 1fr;
     height: 280px;
@@ -780,28 +808,12 @@ a {
     font-size: 1rem;
   }
 
-  /* Territorio estudiantil: foto arriba, texto abajo */
-  .territorio-principal {
-    grid-template-columns: 1fr;
-  }
+  /* Territorio estudiantil: en celular solo carrusel de imagen + título */
+  .territorio { display: none; }
 
-  .territorio-imagen {
-    height: 200px;
-  }
+  .territorio-carrusel { display: flex; }
 
-  .territorio-texto {
-    padding: 14px;
-  }
-
-  .territorio-lista a {
-    flex-direction: column;
-    gap: 2px;
-    padding: 10px 14px;
-  }
-
-  .territorio-lista-titulo {
-    white-space: normal;
-  }
+  .territorio-carrusel-una .tarjeta { flex-basis: 100%; }
 
   /* Grid dos columnas: apila verticalmente */
   .grid-dos {
