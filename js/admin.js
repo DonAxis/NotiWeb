@@ -7,6 +7,9 @@ import { collection, doc, setDoc, updateDoc,
          query, where, writeBatch,
          Timestamp }                             from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-lite.js";
 import { escaparHTML, avisoSinConexion }         from "./utilidades.js";
+import { LIMITE_GRATIS, formatoTamano, ultimoAnalisis,
+         analizarAlmacenamiento, eliminarHuerfanas,
+         filaArchivo, olvidarAnalisis }          from "./almacenamiento.js";
 
 // --- PROTECCIÓN DE RUTA ---
 onAuthStateChanged(auth, async (usuario) => {
@@ -35,10 +38,12 @@ onAuthStateChanged(auth, async (usuario) => {
   cargarPendientes();
   cargarUsuarios();
   cargarVigias(usuario.uid);
+  pintarResumenAlmacenamiento(ultimoAnalisis());
 });
 
 // --- CERRAR SESIÓN ---
 document.getElementById("btn-salir").addEventListener("click", async () => {
+  olvidarAnalisis();
   await signOut(auth);
   window.location.href = "login.html";
 });
@@ -441,3 +446,99 @@ async function ejecutarVigia(vigia, btn, uidAdmin) {
     console.error(error);
   }
 }
+
+// --- ALMACENAMIENTO ---
+// El análisis lista todo el bucket (operaciones de Storage): se corre a mano, no en cada visita.
+// El resumen del último análisis se guarda en este navegador para verlo al entrar.
+let huerfanasActuales = [];
+
+function pintarResumenAlmacenamiento(r) {
+  if (!r) {
+    document.getElementById("almac-estado").textContent = "Aún no se ha analizado en este navegador.";
+    return;
+  }
+  const pct   = r.total / LIMITE_GRATIS * 100;
+  const barra = document.getElementById("almac-barra");
+  barra.style.width = `${Math.min(pct, 100).toFixed(1)}%`;
+  barra.className   = `barra-uso-relleno ${pct >= 90 ? "critico" : pct >= 70 ? "alerta" : ""}`;
+  document.getElementById("almac-uso").textContent =
+    `${formatoTamano(r.total)} de 5 GB (${pct < 0.1 ? "<0.1" : pct.toFixed(1)}%) · ${r.archivos} archivos`;
+  document.getElementById("almac-publicado").textContent = formatoTamano(r.grupos.publicado);
+  document.getElementById("almac-flujo").textContent     = formatoTamano(r.grupos.flujo);
+  document.getElementById("almac-archivado").textContent = formatoTamano(r.grupos.archivado);
+  document.getElementById("almac-huerfana").textContent  = formatoTamano(r.grupos.huerfana);
+  document.getElementById("almac-estado").textContent =
+    `Último análisis: ${new Date(r.fecha).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}`;
+
+  const tabla = (titulo, filas) => `
+    <p class="stat-subtitulo" style="margin-top:16px;">${titulo}</p>
+    <div style="background:#fff; border-radius:4px; overflow:auto;">
+      <table class="tabla-usuarios">
+        <thead><tr><th>Archivo</th><th>Usado en</th><th>Subido</th><th style="text-align:right;">Tamaño</th></tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+    </div>`;
+
+  let html = r.mayores.length ? tabla("Archivos más pesados", r.mayores.map(filaArchivo).join("")) : "";
+  if (r.huerfanas?.length) {
+    html += tabla(`Imágenes sin usar (más de 7 días)`, r.huerfanas.map(filaArchivo).join(""));
+  }
+  if (r.urlsDudosas) {
+    html += `<p style="font-size:0.82rem; color:var(--rojo); font-weight:700; margin-top:10px;">${r.urlsDudosas} imagen(es) de artículos tienen una dirección que no se reconoce. La limpieza queda bloqueada para no borrar algo en uso (detalle en la consola, F12).</p>`;
+  }
+  if (r.recientesSinUso) {
+    html += `<p style="font-size:0.78rem; color:#888; margin-top:8px;">${r.recientesSinUso} imagen(es) sin usar de los últimos 7 días se respetan: pueden ser de un artículo que se está guardando.</p>`;
+  }
+  document.getElementById("almac-detalle").innerHTML = html;
+
+  huerfanasActuales = r.huerfanas ?? [];
+  const btnLimpiar  = document.getElementById("btn-limpiar");
+  if (huerfanasActuales.length) {
+    const peso = huerfanasActuales.reduce((s, f) => s + f.tamano, 0);
+    btnLimpiar.textContent   = `Eliminar ${huerfanasActuales.length} sin usar (${formatoTamano(peso)})`;
+    btnLimpiar.style.display = "inline-block";
+    btnLimpiar.disabled      = false;
+  } else {
+    btnLimpiar.style.display = "none";
+  }
+}
+
+document.getElementById("btn-analizar").addEventListener("click", async () => {
+  const btn    = document.getElementById("btn-analizar");
+  const estado = document.getElementById("almac-estado");
+  btn.disabled = true;
+  document.getElementById("btn-limpiar").style.display = "none";
+  try {
+    const r = await analizarAlmacenamiento(t => { estado.textContent = t; });
+    pintarResumenAlmacenamiento(r);
+  } catch (error) {
+    console.error(error);
+    estado.textContent = error.code === "storage/unauthorized"
+      ? "Sin permiso: publica las reglas nuevas de Storage (datos/storage.rules)."
+      : "Error al analizar. Intenta de nuevo.";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("btn-limpiar").addEventListener("click", async () => {
+  if (!huerfanasActuales.length) return;
+  if (!confirm(`¿Eliminar ${huerfanasActuales.length} imagen(es) que ningún artículo usa?\n\nNo se puede deshacer.`)) return;
+
+  const btn    = document.getElementById("btn-limpiar");
+  const estado = document.getElementById("almac-estado");
+  btn.disabled = true;
+  try {
+    const { borradas, liberado, fallos } = await eliminarHuerfanas(huerfanasActuales, t => { estado.textContent = t; });
+    huerfanasActuales = [];
+    const r = await analizarAlmacenamiento(t => { estado.textContent = t; });
+    pintarResumenAlmacenamiento(r);
+    estado.textContent = `Se eliminaron ${borradas} (${formatoTamano(liberado)} liberados)` +
+      (fallos ? ` · ${fallos} no se pudieron borrar (ver consola)` : "") + ".";
+  } catch (error) {
+    console.error(error);
+    estado.textContent = `No se eliminó nada más. ${error.message ?? "Error al eliminar."}`;
+  } finally {
+    btn.disabled = false;
+  }
+});

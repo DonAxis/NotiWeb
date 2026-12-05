@@ -10,10 +10,13 @@
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="modulepreload" href="js/firebase.js">
   <link rel="modulepreload" href="js/firebase-auth.js">
+  <link rel="modulepreload" href="js/firebase-storage.js">
+  <link rel="modulepreload" href="js/almacenamiento.js">
   <link rel="modulepreload" href="js/utilidades.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-lite.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js">
   <style>
     .tabla-usuarios {
       width: 100%;
@@ -153,6 +156,18 @@
       color: #aaa;
       cursor: default;
     }
+    .barra-uso {
+      height: 14px;
+      background: #eee;
+      border-radius: 7px;
+      overflow: hidden;
+      margin: 6px 0 4px;
+    }
+    .barra-uso-relleno { height: 100%; background: #2e7d32; transition: width 0.4s; }
+    .barra-uso-relleno.alerta  { background: #ef6c00; }
+    .barra-uso-relleno.critico { background: var(--rojo); }
+    .almac-acciones { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0; }
+    .almac-estado { font-size: 0.82rem; color: #555; }
   </style>
 </head>
 <body>
@@ -207,6 +222,32 @@
       </div>
     </section>
 
+    <!-- Almacenamiento (Firebase Storage) -->
+    <section class="seccion">
+      <h2 class="seccion-titulo">ALMACENAMIENTO</h2>
+      <div style="background:#fff; border:1px solid var(--gris-borde); border-radius:4px; padding:16px;">
+        <p class="stat-subtitulo" style="margin-bottom:0;">Imágenes en Storage</p>
+        <p id="almac-uso" style="font-size:1.4rem; font-weight:900;">—</p>
+        <div class="barra-uso"><div class="barra-uso-relleno" id="almac-barra" style="width:0%;"></div></div>
+        <p id="almac-nota" style="font-size:0.75rem; color:#888;">Límite sin costo: 5 GB guardados · 100 GB de descarga al mes (la descarga solo se ve en Firebase Console → Storage → Uso).</p>
+      </div>
+
+      <div class="stat-grid" style="margin-top:12px;">
+        <div class="stat-card"><p class="stat-numero" id="almac-publicado" style="font-size:1.2rem; color:#1565c0;">—</p><p class="stat-label">Publicados</p></div>
+        <div class="stat-card"><p class="stat-numero" id="almac-flujo" style="font-size:1.2rem;">—</p><p class="stat-label">En revisión / rechazados</p></div>
+        <div class="stat-card"><p class="stat-numero" id="almac-archivado" style="font-size:1.2rem; color:#777;">—</p><p class="stat-label">Archivados</p></div>
+        <div class="stat-card"><p class="stat-numero" id="almac-huerfana" style="font-size:1.2rem; color:var(--rojo);">—</p><p class="stat-label">Sin usar</p></div>
+      </div>
+
+      <div class="almac-acciones">
+        <button class="btn-vigia" id="btn-analizar">Analizar almacenamiento</button>
+        <button class="btn-vigia" id="btn-limpiar" style="display:none; border-color:var(--rojo); color:var(--rojo);"></button>
+        <span class="almac-estado" id="almac-estado"></span>
+      </div>
+
+      <div id="almac-detalle"></div>
+    </section>
+
     <!-- Solicitudes pendientes de aprobación -->
     <section class="seccion">
       <h2 class="seccion-titulo">SOLICITUDES PENDIENTES</h2>
@@ -257,6 +298,6 @@
 
   </main>
 
-  <script type="module" src="js/admin.js?v=2"></script>
+  <script type="module" src="js/admin.js?v=3"></script>
 </body>
 </html>
