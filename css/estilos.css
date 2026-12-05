@@ -294,8 +294,8 @@ a {
 
 .territorio-lista a:hover .territorio-lista-titulo { color: var(--rojo); }
 
-/* El carrusel solo existe en celular */
-.territorio-carrusel { display: none; }
+/* El carrusel solo existe en celular. Doble clase: .carrusel (más abajo) le pondría display:flex */
+.carrusel.territorio-carrusel { display: none; }
 
 /* =====================
    TE PUEDE INTERESAR
@@ -811,7 +811,7 @@ a {
   /* Territorio estudiantil: en celular solo carrusel de imagen + título */
   .territorio { display: none; }
 
-  .territorio-carrusel { display: flex; }
+  .carrusel.territorio-carrusel { display: flex; }
 
   .territorio-carrusel-una .tarjeta { flex-basis: 100%; }
 
