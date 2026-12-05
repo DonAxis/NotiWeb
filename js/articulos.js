@@ -62,16 +62,9 @@ function pintarUltimas(articulos) {
 }
 
 // --- TERRITORIO ESTUDIANTIL ---
-// PC: la más reciente grande con extracto + hasta 4 anteriores en columna con miniatura.
+// PC: la más reciente grande (solo título sobre la foto) + hasta 4 anteriores en columna con miniatura.
 // Celular: carrusel solo imagen + título (el CSS decide cuál bloque se ve).
 const NUM_TERRITORIO    = 5;
-const PALABRAS_EXTRACTO = 30;
-
-function extracto(texto) {
-  const palabras = String(texto ?? "").replace(/\*\*/g, "").split(/\s+/).filter(Boolean);
-  return palabras.slice(0, PALABRAS_EXTRACTO).join(" ") + (palabras.length > PALABRAS_EXTRACTO ? "…" : "");
-}
-
 const urlArticulo = (a) => `articulo.html?id=${encodeURIComponent(a._id)}`;
 
 async function cargarTerritorio() {
@@ -94,7 +87,6 @@ async function cargarTerritorio() {
     enlace.href = urlArticulo(principal);
     enlace.style.backgroundImage = fondo(principal.imagenURL);
     enlace.querySelector(".territorio-titulo").textContent   = principal.titulo;
-    enlace.querySelector(".territorio-extracto").textContent = extracto(principal.contenido);
     enlace.querySelector(".territorio-fecha").textContent    = fechaCorta(principal);
 
     // PC — anteriores
