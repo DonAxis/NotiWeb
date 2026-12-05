@@ -24,6 +24,7 @@ let rolActual         = null;
 let vidaEnEdicion     = null; // null = nueva · { id, datos } = edición
 let quitarVidaPortada = false;
 let quitarVidaImagen2 = false;
+let encuadreVida      = null; // herramienta de encuadre del formulario de Territorio
 
 // --- PROTECCIÓN DE RUTA ---
 onAuthStateChanged(auth, async (usuario) => {
@@ -216,6 +217,7 @@ function abrirVista(id, datos, estado) {
   articuloActual = { id, datos, estado };
   ocultarZonaRechazo();
   ocultarZonaEdicion();
+  ocultarZonaEncuadre();
 
   const parrafos = (datos.contenido || "").split("\n\n");
   const mitad    = Math.ceil(parrafos.length / 2);
@@ -274,6 +276,9 @@ function abrirVista(id, datos, estado) {
   btnEditar.style.display   = estado === "aceptado"  ? "inline-block" : "none";
   btnRechazar.style.display = (estado === "borrador" || estado === "aceptado") ? "inline-block" : "none";
   btnDestacar.style.display = estado === "publicado" ? "inline-block" : "none";
+  // Las reglas dejan al editor modificar aceptados y publicados, no pendientes
+  document.getElementById("btn-encuadre").style.display =
+    (estado === "aceptado" || estado === "publicado") && datos.imagenURL ? "inline-block" : "none";
 
   // Las acciones que terminan bien dejan su botón desactivado; se reactivan al abrir otra vista
   document.querySelectorAll("#panel-vista button").forEach(b => { b.disabled = false; });
@@ -365,6 +370,7 @@ document.getElementById("btn-editar").addEventListener("click", () => {
     return;
   }
   ocultarZonaRechazo();
+  ocultarZonaEncuadre();
   document.getElementById("edicion-titulo").value    = articuloActual.datos.titulo    || "";
   document.getElementById("edicion-contenido").value = articuloActual.datos.contenido || "";
   prepararImagenesEdicion(articuloActual.datos);
@@ -469,12 +475,111 @@ document.getElementById("btn-descargar-edicion-imagen2").addEventListener("click
   if (articuloActual?.datos?.imagen2URL) descargarImagen(articuloActual.datos.imagen2URL, articuloActual.datos.titulo, "-imagen2");
 });
 
+// --- ENCUADRE DE PORTADA ---
+// La portada recorta la foto con proporciones distintas; el editor elige qué parte debe quedar a la vista.
+// Proporciones (ancho/alto) medidas en la portada a 960 px.
+const PREVIAS_ENCUADRE = [
+  { nombre: "Grande",  proporcion: 1.4 },  // Territorio principal, Últimas noticias principal, Explorar
+  { nombre: "Tarjeta", proporcion: 1.6 },  // carruseles (celular y "Te puede interesar")
+  { nombre: "Pequeña", proporcion: 1.2 },  // Últimas noticias secundarias, miniaturas
+];
+
+// Monta la herramienta en `raiz` y devuelve { obtener() } con { x, y } en %
+function montarEncuadre(raiz, url, encuadre) {
+  const u = String(url ?? "");
+  const css = /^(https?:|blob:)/i.test(u) && !/["\\\n]/.test(u) ? `url("${u}")` : "";
+  let x = Number.isFinite(Number(encuadre?.x)) ? Number(encuadre.x) : 50;
+  let y = Number.isFinite(Number(encuadre?.y)) ? Number(encuadre.y) : 50;
+
+  raiz.innerHTML = `
+    <p class="campo-ayuda">Haz clic o arrastra sobre la parte de la foto que siempre debe verse en la portada.</p>
+    <div class="encuadre-lienzo"><img class="encuadre-foto" alt="Portada"><span class="encuadre-punto"></span></div>
+    <div class="encuadre-previas">
+      ${PREVIAS_ENCUADRE.map(p => `
+        <figure><div class="encuadre-previa" style="aspect-ratio:${p.proporcion}"></div><figcaption>${p.nombre}</figcaption></figure>`).join("")}
+    </div>
+    <button type="button" class="btn-secundario encuadre-centrar" style="font-size:0.8rem; padding:5px 12px;">Centrar</button>`;
+
+  raiz.querySelector(".encuadre-foto").src = u;
+  const lienzo  = raiz.querySelector(".encuadre-lienzo");
+  const punto   = raiz.querySelector(".encuadre-punto");
+  const previas = raiz.querySelectorAll(".encuadre-previa");
+  previas.forEach(p => { p.style.backgroundImage = css; });
+
+  const pintar = () => {
+    punto.style.left = `${x}%`;
+    punto.style.top  = `${y}%`;
+    previas.forEach(p => { p.style.backgroundPosition = `${Math.round(x)}% ${Math.round(y)}%`; });
+  };
+  const mover = (e) => {
+    const r = lienzo.getBoundingClientRect();
+    x = Math.min(100, Math.max(0, (e.clientX - r.left) / r.width  * 100));
+    y = Math.min(100, Math.max(0, (e.clientY - r.top)  / r.height * 100));
+    pintar();
+  };
+  lienzo.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    lienzo.setPointerCapture(e.pointerId);
+    mover(e);
+  });
+  lienzo.addEventListener("pointermove", (e) => { if (lienzo.hasPointerCapture(e.pointerId)) mover(e); });
+  raiz.querySelector(".encuadre-centrar").addEventListener("click", () => { x = 50; y = 50; pintar(); });
+
+  pintar();
+  return { obtener: () => ({ x: Math.round(x), y: Math.round(y) }) };
+}
+
+// Encuadre desde la vista (aceptados y publicados de cualquier categoría)
+let encuadreVista = null;
+
+function ocultarZonaEncuadre() {
+  document.getElementById("zona-encuadre").style.display = "none";
+  encuadreVista = null;
+}
+
+document.getElementById("btn-encuadre").addEventListener("click", () => {
+  const zona = document.getElementById("zona-encuadre");
+  if (zona.style.display === "block") { ocultarZonaEncuadre(); return; }
+  ocultarZonaEdicion();
+  ocultarZonaRechazo();
+  encuadreVista = montarEncuadre(document.getElementById("encuadre-vista"),
+    articuloActual.datos.imagenURL, articuloActual.datos.encuadre);
+  zona.style.display = "block";
+});
+
+document.getElementById("btn-cancelar-encuadre").addEventListener("click", ocultarZonaEncuadre);
+
+document.getElementById("btn-guardar-encuadre").addEventListener("click", async () => {
+  if (!articuloActual || !encuadreVista) return;
+  const btn    = document.getElementById("btn-guardar-encuadre");
+  const estado = document.getElementById("vista-estado");
+  const encuadre = encuadreVista.obtener();
+
+  btn.disabled       = true;
+  estado.style.color = "#555";
+  estado.textContent = "Guardando encuadre...";
+  try {
+    await updateDoc(doc(db, "articulos", articuloActual.id), { encuadre });
+    articuloActual.datos.encuadre = encuadre;
+    ocultarZonaEncuadre();
+    estado.style.color = "green";
+    estado.textContent = "Encuadre guardado.";
+  } catch (error) {
+    estado.style.color = "var(--rojo)";
+    estado.textContent = "Error. Intenta de nuevo.";
+    console.error(error);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 // --- RECHAZAR: toggle zona ---
 document.getElementById("btn-rechazar").addEventListener("click", () => {
   const zona = document.getElementById("zona-rechazo");
   zona.style.display = zona.style.display === "block" ? "none" : "block";
   if (zona.style.display === "block") {
     ocultarZonaEdicion();
+    ocultarZonaEncuadre();
     document.getElementById("motivo-rechazo").focus();
   }
 });
@@ -649,6 +754,7 @@ function abrirFormVida(id, datos) {
     document.getElementById("vida-previa-contenedor").style.display   = "none";
     document.getElementById("btn-quitar-vida-portada").style.display  = "none";
   }
+  mostrarEncuadreVida(datos.imagenURL, datos.encuadre);
 
   if (datos.imagen2URL) {
     document.getElementById("vida-previa2").src                        = datos.imagen2URL;
@@ -693,6 +799,7 @@ document.getElementById("btn-nueva-vida").addEventListener("click", () => {
   document.getElementById("btn-publicar-vida").textContent           = "Publicar";
   document.getElementById("btn-eliminar-vida").style.display         = "none";
   document.getElementById("vida-form-estado").textContent            = "";
+  mostrarEncuadreVida(null);
 
   mostrarPanelVida();
 });
@@ -749,11 +856,20 @@ async function manejarCambioImagenVida(e, limite, checkDims, idError, idPrevia, 
   previaCont.style.display = "block";
 }
 
-document.getElementById("vida-imagen").addEventListener("change", (e) => {
+document.getElementById("vida-imagen").addEventListener("change", async (e) => {
   quitarVidaPortada = false;
   document.getElementById("btn-descargar-vida-portada").style.display = "none";
-  manejarCambioImagenVida(e, LIMITE_PORTADA, true, "error-vida-imagen", "vida-previa", "vida-previa-contenedor");
+  await manejarCambioImagenVida(e, LIMITE_PORTADA, true, "error-vida-imagen", "vida-previa", "vida-previa-contenedor");
+  // Foto nueva → encuadre desde el centro
+  const archivo = e.target.files[0];
+  if (archivo) mostrarEncuadreVida(document.getElementById("vida-previa").src, null);
 });
+
+function mostrarEncuadreVida(url, encuadre) {
+  const raiz = document.getElementById("vida-encuadre");
+  encuadreVida = url ? montarEncuadre(raiz, url, encuadre) : null;
+  document.getElementById("vida-encuadre-campo").style.display = url ? "" : "none";
+}
 
 document.getElementById("vida-imagen2").addEventListener("change", (e) => {
   quitarVidaImagen2 = false;
@@ -763,6 +879,7 @@ document.getElementById("vida-imagen2").addEventListener("change", (e) => {
 
 document.getElementById("btn-quitar-vida-portada").addEventListener("click", () => {
   quitarVidaPortada = true;
+  mostrarEncuadreVida(null);
   document.getElementById("btn-descargar-vida-portada").style.display = "none";
   document.getElementById("vida-imagen").value                      = "";
   document.getElementById("vida-previa").src                        = "";
@@ -870,6 +987,7 @@ document.getElementById("form-vida").addEventListener("submit", async (e) => {
         uid:              null,
         imagenURL,
         imagen2URL:       imagen2URL ?? null,
+        encuadre:         encuadreVida?.obtener() ?? null,
         fecha:            Timestamp.now(),
         fechaPublicacion: Timestamp.now(),
       });
@@ -882,6 +1000,7 @@ document.getElementById("form-vida").addEventListener("submit", async (e) => {
         contenido,
         ...(archivo  ? { imagenURL }  : quitarVidaPortada  ? { imagenURL: null }  : {}),
         ...(archivo2 ? { imagen2URL } : quitarVidaImagen2  ? { imagen2URL: null } : {}),
+        ...(encuadreVida ? { encuadre: encuadreVida.obtener() } : {}),
       });
       estadoTexto.style.color = "green";
       estadoTexto.textContent = "Cambios guardados.";

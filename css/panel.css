@@ -183,6 +183,52 @@ tr.fila-territorio td:first-child {
 /* El admin entra al panel del editor pero no sube imágenes (storage.rules solo deja a escritor/editor) */
 body.rol-admin .solo-editor { display: none !important; }
 
+/* Encuadre de portada: punto sobre la foto + cómo se recorta en la portada */
+.encuadre { display: flex; flex-direction: column; gap: 10px; }
+.encuadre-lienzo {
+  position: relative;
+  align-self: flex-start;
+  max-width: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.encuadre-foto {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  pointer-events: none;
+}
+.encuadre-punto {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--rojo), 0 1px 4px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.encuadre-previas {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.encuadre-previas figure { margin: 0; }
+.encuadre-previa {
+  height: 90px;
+  background-color: #ddd;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.encuadre-previas figcaption {
+  font-size: 0.72rem;
+  color: #777;
+  margin-top: 3px;
+}
+.encuadre-centrar { align-self: flex-start; }
+
 .articulo-miniatura {
   width: 80px;
   height: 56px;

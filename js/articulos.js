@@ -10,6 +10,20 @@ const fondo = (url) => {
   return /^https?:\/\//i.test(u) && !/["\\\n]/.test(u) ? `url("${u}")` : "";
 };
 
+// Encuadre { x, y } en % elegido por el editor: la portada recorta la foto con proporciones
+// distintas (grande, tarjeta, miniatura) y esto decide qué parte queda a la vista
+const posicionEncuadre = (encuadre) => {
+  const x = Number(encuadre?.x), y = Number(encuadre?.y);
+  const valido = (n) => Number.isFinite(n) && n >= 0 && n <= 100;
+  return valido(x) && valido(y) ? `${Math.round(x)}% ${Math.round(y)}%` : "center";
+};
+
+// Imagen de portada + encuadre elegido por el editor
+const pintarFondo = (el, a) => {
+  el.style.backgroundImage    = fondo(a?.imagenURL);
+  el.style.backgroundPosition = posicionEncuadre(a?.encuadre);
+};
+
 const NUM_ULTIMAS   = 5;
 const MAX_INTERESAR = 8;
 // Territorio estudiantil (vida_estudiantil) NO entra aquí: tiene su propia sección y no se mezcla con las demás
@@ -42,7 +56,7 @@ async function cargarPortada() {
 function pintarUltimas(articulos) {
   if (articulos[0]) {
     const el = document.getElementById("articulo-destacado");
-    el.style.backgroundImage = fondo(articulos[0].imagenURL);
+    pintarFondo(el, articulos[0]);
     el.querySelector(".articulo-titulo").textContent = articulos[0].titulo;
     el.addEventListener("click", () => {
       window.location.href = `articulo.html?id=${articulos[0]._id}`;
@@ -53,7 +67,7 @@ function pintarUltimas(articulos) {
   secundarios.forEach((t, i) => { if (i >= articulos.length - 1) t.style.display = "none"; });
   articulos.slice(1).forEach((a, i) => {
     if (!secundarios[i]) return;
-    secundarios[i].style.backgroundImage = fondo(a.imagenURL);
+    pintarFondo(secundarios[i], a);
     secundarios[i].querySelector(".articulo-titulo").textContent = a.titulo;
     secundarios[i].addEventListener("click", () => {
       window.location.href = `articulo.html?id=${a._id}`;
@@ -85,7 +99,7 @@ async function cargarTerritorio() {
     // PC — principal
     const enlace = document.getElementById("territorio-principal");
     enlace.href = urlArticulo(principal);
-    enlace.style.backgroundImage = fondo(principal.imagenURL);
+    pintarFondo(enlace, principal);
     enlace.querySelector(".territorio-titulo").textContent   = principal.titulo;
     enlace.querySelector(".territorio-fecha").textContent    = fechaCorta(principal);
 
@@ -117,7 +131,7 @@ async function cargarTerritorio() {
     // backgroundImage va por style (no en el HTML): fondo() valida la URL y no admite entidades
     const porId = Object.fromEntries(articulos.map(a => [a._id, a]));
     document.querySelectorAll("#seccion-territorio [data-fondo]").forEach(el => {
-      el.style.backgroundImage = fondo(porId[el.dataset.fondo]?.imagenURL);
+      pintarFondo(el, porId[el.dataset.fondo]);
     });
 
     document.getElementById("seccion-territorio").style.display = "";
@@ -165,7 +179,7 @@ function pintarInteresar(candidatos) {
         <p class="tarjeta-titulo">${escaparHTML(a.titulo)}</p>
         <span class="tarjeta-fecha">${escaparHTML(fecha)}</span>
       </div>`;
-    tarjeta.querySelector(".tarjeta-imagen").style.backgroundImage = fondo(a.imagenURL);
+    pintarFondo(tarjeta.querySelector(".tarjeta-imagen"), a);
     carrusel.appendChild(tarjeta);
   });
 
@@ -236,7 +250,7 @@ async function cargarArticulosExplorar(filtros, nombre) {
       const a = { _id: documento.id, ...documento.data() };
       const tarjeta = document.createElement("article");
       tarjeta.className = "articulo mundo-tarjeta";
-      tarjeta.style.backgroundImage = fondo(a.imagenURL);
+      pintarFondo(tarjeta, a);
       tarjeta.innerHTML = `<div class="articulo-overlay"><p class="articulo-titulo">${escaparHTML(a.titulo)}</p></div>`;
       tarjeta.addEventListener("click", () => {
         window.location.href = `articulo.html?id=${a._id}`;
