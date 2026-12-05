@@ -270,8 +270,8 @@ function abrirVista(id, datos, estado) {
   btnRechazar.style.display = (estado === "borrador" || estado === "aceptado") ? "inline-block" : "none";
   btnDestacar.style.display = estado === "publicado" ? "inline-block" : "none";
 
-  btnAceptar.disabled  = false;
-  btnPublicar.disabled = false;
+  // Las acciones que terminan bien dejan su botón desactivado; se reactivan al abrir otra vista
+  document.querySelectorAll("#panel-vista button").forEach(b => { b.disabled = false; });
 
   if (estado === "publicado") {
     btnDestacar.textContent = datos.destacado ? "★ Quitar destacado" : "☆ Destacar";
@@ -548,6 +548,7 @@ function crearFilaVida(id, datos, fecha) {
 }
 
 function mostrarPanelVida() {
+  document.querySelectorAll("#panel-vida-form button").forEach(b => { b.disabled = false; });
   document.getElementById("panel-lista").style.display    = "none";
   document.getElementById("panel-vida-form").style.display = "block";
   window.scrollTo({ top: 0, behavior: "smooth" });
