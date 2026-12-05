@@ -20,6 +20,7 @@ const MIN_W = 600, MIN_H = 400;
 
 let articuloActual    = null; // { id, datos, estado }
 let uidActual         = null;
+let rolActual         = null;
 let vidaEnEdicion     = null; // null = nueva · { id, datos } = edición
 let quitarVidaPortada = false;
 let quitarVidaImagen2 = false;
@@ -52,6 +53,8 @@ onAuthStateChanged(auth, async (usuario) => {
   }
 
   uidActual = usuario.uid;
+  rolActual = rol;
+  document.body.classList.toggle("rol-admin", rol === "admin");
   document.getElementById("nombre-usuario").textContent = usuario.displayName || usuario.email;
   cargarTodo();
 });
@@ -189,7 +192,9 @@ function crearFila(id, datos, fecha, estado) {
 
   fila.addEventListener("click", (e) => {
     if (e.target.closest(".btn-destacado")) return;
-    abrirVista(id, datos, estado);
+    // Publicado de Territorio → mismo formulario que su sección (título, contenido e imágenes)
+    if (territorio && estado === "publicado") abrirFormVida(id, datos);
+    else abrirVista(id, datos, estado);
   });
 
   const btnDest = fila.querySelector(".btn-destacado");
@@ -362,6 +367,7 @@ document.getElementById("btn-editar").addEventListener("click", () => {
   ocultarZonaRechazo();
   document.getElementById("edicion-titulo").value    = articuloActual.datos.titulo    || "";
   document.getElementById("edicion-contenido").value = articuloActual.datos.contenido || "";
+  prepararImagenesEdicion(articuloActual.datos);
   zona.style.display = "block";
   document.getElementById("edicion-titulo").focus();
 });
@@ -375,6 +381,18 @@ document.getElementById("btn-confirmar-edicion").addEventListener("click", async
   if (!titulo)    { document.getElementById("edicion-titulo").focus();    return; }
   if (!contenido) { document.getElementById("edicion-contenido").focus(); return; }
 
+  const conImagenes = document.getElementById("edicion-imagenes").style.display !== "none";
+  const archivo     = conImagenes ? document.getElementById("edicion-imagen").files[0]  : null;
+  const archivo2    = conImagenes ? document.getElementById("edicion-imagen2").files[0] : null;
+  if (archivo) {
+    const error = await validarImagen(archivo, LIMITE_PORTADA, true);
+    if (error) { mostrarErrorEdicion("error-edicion-imagen", error); return; }
+  }
+  if (archivo2) {
+    const error = await validarImagen(archivo2, LIMITE_DOC, false);
+    if (error) { mostrarErrorEdicion("error-edicion-imagen2", error); return; }
+  }
+
   const btn    = document.getElementById("btn-confirmar-edicion");
   const estado = document.getElementById("vista-estado");
 
@@ -383,9 +401,11 @@ document.getElementById("btn-confirmar-edicion").addEventListener("click", async
   estado.textContent = "Guardando...";
 
   try {
-    await updateDoc(doc(db, "articulos", articuloActual.id), { titulo, contenido });
-    articuloActual.datos.titulo    = titulo;
-    articuloActual.datos.contenido = contenido;
+    const cambios = { titulo, contenido };
+    if (archivo)  { estado.textContent = "Subiendo portada..."; cambios.imagenURL  = await subirImagenVida(archivo);  }
+    if (archivo2) { estado.textContent = "Subiendo imagen...";  cambios.imagen2URL = await subirImagenVida(archivo2); }
+    await updateDoc(doc(db, "articulos", articuloActual.id), cambios);
+    Object.assign(articuloActual.datos, cambios);
     abrirVista(articuloActual.id, articuloActual.datos, articuloActual.estado);
     document.getElementById("vista-estado").style.color = "green";
     document.getElementById("vista-estado").textContent = "Cambios guardados.";
@@ -395,6 +415,58 @@ document.getElementById("btn-confirmar-edicion").addEventListener("click", async
     btn.disabled = false;
     console.error(error);
   }
+});
+
+// Imágenes en "Editar": solo Territorio estudiantil y solo el editor (el admin no sube a Storage)
+function prepararImagenesEdicion(datos) {
+  const bloque = document.getElementById("edicion-imagenes");
+  const mostrar = datos.categoria === "vida_estudiantil" && rolActual === "editor";
+  bloque.style.display = mostrar ? "block" : "none";
+  if (!mostrar) return;
+
+  document.getElementById("edicion-imagen").value  = "";
+  document.getElementById("edicion-imagen2").value = "";
+  document.getElementById("error-edicion-imagen").style.display  = "none";
+  document.getElementById("error-edicion-imagen2").style.display = "none";
+
+  const previa = document.getElementById("edicion-previa");
+  previa.src           = urlSegura(datos.imagenURL);
+  previa.style.display = datos.imagenURL ? "block" : "none";
+  document.getElementById("btn-descargar-edicion-portada").style.display = datos.imagenURL ? "inline-block" : "none";
+
+  const previa2 = document.getElementById("edicion-previa2");
+  previa2.src           = urlSegura(datos.imagen2URL);
+  previa2.style.display = datos.imagen2URL ? "block" : "none";
+  document.getElementById("btn-descargar-edicion-imagen2").style.display = datos.imagen2URL ? "inline-block" : "none";
+}
+
+function mostrarErrorEdicion(idError, texto) {
+  const el = document.getElementById(idError);
+  el.textContent   = texto;
+  el.style.display = "block";
+}
+
+async function previsualizarEdicion(e, limite, checkDims, idError, idPrevia) {
+  const archivo = e.target.files[0];
+  document.getElementById(idError).style.display = "none";
+  if (!archivo) return;
+  const error = await validarImagen(archivo, limite, checkDims);
+  if (error) { mostrarErrorEdicion(idError, error); e.target.value = ""; return; }
+  const previa = document.getElementById(idPrevia);
+  previa.src           = URL.createObjectURL(archivo);
+  previa.style.display = "block";
+}
+
+document.getElementById("edicion-imagen").addEventListener("change", (e) =>
+  previsualizarEdicion(e, LIMITE_PORTADA, true, "error-edicion-imagen", "edicion-previa"));
+document.getElementById("edicion-imagen2").addEventListener("change", (e) =>
+  previsualizarEdicion(e, LIMITE_DOC, false, "error-edicion-imagen2", "edicion-previa2"));
+
+document.getElementById("btn-descargar-edicion-portada").addEventListener("click", () => {
+  if (articuloActual?.datos?.imagenURL) descargarImagen(articuloActual.datos.imagenURL, articuloActual.datos.titulo, "-portada");
+});
+document.getElementById("btn-descargar-edicion-imagen2").addEventListener("click", () => {
+  if (articuloActual?.datos?.imagen2URL) descargarImagen(articuloActual.datos.imagen2URL, articuloActual.datos.titulo, "-imagen2");
 });
 
 // --- RECHAZAR: toggle zona ---

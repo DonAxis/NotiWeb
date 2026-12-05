@@ -180,6 +180,9 @@ tr.fila-territorio td:first-child {
   border-radius: 10px;
 }
 
+/* El admin entra al panel del editor pero no sube imágenes (storage.rules solo deja a escritor/editor) */
+body.rol-admin .solo-editor { display: none !important; }
+
 .articulo-miniatura {
   width: 80px;
   height: 56px;
