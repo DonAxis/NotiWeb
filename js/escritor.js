@@ -10,6 +10,8 @@ import { ref, uploadBytes, getDownloadURL }          from "https://www.gstatic.c
 import { escaparHTML, urlSegura, nombreCategoria,
          optimizarImagen, avisoSinConexion }        from "./utilidades.js";
 import { pintarLecturas }                         from "./interacciones.js";
+import { aplicarVencimientos, avisoVencimiento,
+         esArchivadoPorRechazo }                  from "./vencimientos.js?v=2";
 
 // Reglas de Firebase Storage requeridas en la consola:
 // match /articulos/{uid}/{allPaths=**} {
@@ -109,12 +111,18 @@ document.getElementById("btn-salir").addEventListener("click", async () => {
 });
 
 // --- CARGAR TODOS LOS ARTÍCULOS DEL ESCRITOR ---
-async function cargarArticulos() {
+async function cargarArticulos(yaVencidos = false) {
   try {
     const snap = await getDocs(query(
       collection(db, "articulos"),
       where("uid", "==", uidActual)
     ));
+
+    // Rechazados de 30+ días → archivado; de 60+ → eliminado. Si cambió algo, se vuelve a leer.
+    if (!yaVencidos) {
+      const cambios = await aplicarVencimientos(snap.docs.map(d => ({ id: d.id, datos: d.data() })));
+      if (cambios > 0) return cargarArticulos(true);
+    }
 
     const rechazados = [];
     const borradores = [];
@@ -179,16 +187,21 @@ function crearFila(id, datos) {
     aceptado:  `<span class="estado-aceptado">Aceptado</span>`,
     publicado: `<span class="estado-publicado">Publicado</span>`,
     rechazado: `<span class="estado-rechazado">Rechazado</span>`,
+    archivado: `<span class="estado-archivado">Archivado</span>`,
   };
 
   const fila = document.createElement("div");
   fila.className = "articulo-fila";
 
-  const motivoHtml = estado === "rechazado" && datos.motivoRechazo
-    ? `<p class="motivo-rechazo-texto">"${escaparHTML(datos.motivoRechazo)}"</p>` : "";
+  // Archivado por rechazo: solo lo ve su autor y aún puede corregirlo y reenviarlo
+  const porCorregir = estado === "rechazado" || esArchivadoPorRechazo(datos);
+  const vence       = porCorregir ? avisoVencimiento(datos) : "";
+  const motivoHtml  = (porCorregir && datos.motivoRechazo
+    ? `<p class="motivo-rechazo-texto">"${escaparHTML(datos.motivoRechazo)}"</p>` : "")
+    + (vence ? `<p class="aviso-vence${estado === "archivado" ? " aviso-vence-final" : ""}">${escaparHTML(vence)}</p>` : "");
 
-  const editable = estado === "borrador" || estado === "rechazado";
-  const btnLabel = estado === "rechazado" ? "Editar y reenviar" : "Editar";
+  const editable = estado === "borrador" || porCorregir;
+  const btnLabel = porCorregir ? "Editar y reenviar" : "Editar";
 
   const btnHTML = editable
     ? `<button class="btn-secundario" style="flex-shrink:0; padding:6px 14px; font-size:0.8rem;">${btnLabel}</button>`
@@ -212,7 +225,8 @@ function crearFila(id, datos) {
 
 // --- ABRIR FORMULARIO EN MODO EDICIÓN ---
 function abrirFormEdicion(id, datos) {
-  articuloEnEdicion = { id, datos, estado: datos.estado };
+  // Archivado por rechazo se trata como rechazado: muestra el motivo y al guardar vuelve a revisión
+  articuloEnEdicion = { id, datos, estado: esArchivadoPorRechazo(datos) ? "rechazado" : datos.estado };
 
   document.getElementById("titulo").value    = datos.titulo    || "";
   document.getElementById("categoria").value = datos.categoria || "";
@@ -244,7 +258,7 @@ function abrirFormEdicion(id, datos) {
   document.getElementById("ayuda-portada").textContent =
     "JPG, PNG o WebP · Mín 600 × 400 px · Se optimiza automáticamente · Deja vacío para conservar la imagen actual.";
 
-  const esRechazado = datos.estado === "rechazado";
+  const esRechazado = articuloEnEdicion.estado === "rechazado";
   document.getElementById("aviso-rechazo").style.display  = esRechazado ? "block" : "none";
   document.getElementById("aviso-revision").style.display = esRechazado ? "none"  : "block";
 
@@ -382,11 +396,12 @@ document.getElementById("btn-quitar-imagen2").addEventListener("click", () => {
 });
 
 // --- SUBIR IMAGEN A FIREBASE STORAGE ---
-async function subirImagen(original) {
+// La categoría va en los metadatos del archivo: la limpieza del admin jamás borra las de Territorio estudiantil
+async function subirImagen(original, categoria) {
   const archivo    = await optimizarImagen(original);
   const ruta       = `articulos/${uidActual}/${Date.now()}_${archivo.name}`;
   const storageRef = ref(storage, ruta);
-  await uploadBytes(storageRef, archivo);
+  await uploadBytes(storageRef, archivo, { customMetadata: { categoria: String(categoria || "") } });
   return getDownloadURL(storageRef);
 }
 
@@ -470,11 +485,11 @@ document.getElementById("form-articulo").addEventListener("submit", async (e) =>
 
     if (archivo) {
       estadoTexto.textContent = "Subiendo portada...";
-      imagenURL = await subirImagen(archivo);
+      imagenURL = await subirImagen(archivo, categoria);
     }
     if (archivo2) {
       estadoTexto.textContent = "Subiendo imagen del artículo...";
-      imagen2URL = await subirImagen(archivo2);
+      imagen2URL = await subirImagen(archivo2, categoria);
     }
 
     if (!articuloEnEdicion) {
@@ -515,6 +530,7 @@ document.getElementById("form-articulo").addEventListener("submit", async (e) =>
       if (esRechazado) {
         actualizacion.motivoRechazo  = null;
         actualizacion.fechaRechazado = null;
+        if (articuloEnEdicion.datos.archivadoPorRechazo) actualizacion.archivadoPorRechazo = null;
         actualizacion.fecha          = Timestamp.now();
       }
 

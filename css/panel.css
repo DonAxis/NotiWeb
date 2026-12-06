@@ -298,6 +298,35 @@ body.rol-admin .solo-editor { display: none !important; }
   flex-shrink: 0;
 }
 
+.estado-archivado {
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #eceff1;
+  color: #546e7a;
+  padding: 2px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Contador de vencimiento de rechazados (30 días → archivado, 60 → eliminado). Sin emojis: solo color.
+   Naranja = se archivará; rojo = se eliminará */
+.aviso-vence {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #e65100;
+  background: #fff3e0;
+  border-left: 3px solid #e65100;
+  padding: 2px 8px;
+  margin-top: 4px;
+}
+.aviso-vence-final {
+  color: #b71c1c;
+  background: #fce4ec;
+  border-left-color: #b71c1c;
+}
+
 .btn-primario.btn-peligro { background-color: #b71c1c; }
 
 .barra-formato {

@@ -10,6 +10,15 @@ import { escaparHTML }                from "./utilidades.js";
 export const LIMITE_GRATIS = 5 * 1024 ** 3;
 // Una imagen recién subida aún no está en su artículo (el escritor sigue guardando); se respeta unos días
 const DIAS_GRACIA = 7;
+
+// TERRITORIO ESTUDIANTIL: sus imágenes NO se borran jamás, ni las que ya no usa ningún artículo
+// (son fotos originales de profesores/estudiantes). Debe coincidir con el delete de storage.rules.
+// Una imagen sin usar se protege si:
+//  - lleva la etiqueta categoria = vida_estudiantil (se pone al subir desde dic 2026), o
+//  - está en la carpeta de un editor (el editor solo sube imágenes de Territorio), o
+//  - se subió en la ventana en que Territorio ya existía para escritores pero aún no se etiquetaba.
+const CATEGORIA_PROTEGIDA = "vida_estudiantil";
+const VENTANA_SIN_ETIQUETA = [Date.UTC(2026, 10, 20), Date.UTC(2026, 11, 8)]; // 20 nov – 8 dic 2026
 const CLAVE_CACHE = "gaceta-almacenamiento";
 
 export function formatoTamano(bytes) {
@@ -20,7 +29,7 @@ export function formatoTamano(bytes) {
 
 // URL → ruta en el bucket ("articulos/uid/123_foto.webp").
 // null = no es de nuestro Storage (Cloudinary, externa); undefined = parece de Storage pero no se entiende.
-function rutaDeURL(url) {
+export function rutaDeURL(url) {
   let u;
   try { u = new URL(url); } catch { return undefined; }
   if (u.hostname === "firebasestorage.googleapis.com") {
@@ -78,6 +87,10 @@ export async function analizarAlmacenamiento(alAvanzar = () => {}) {
   });
   if (urlsDudosas.length) console.warn("URLs de imagen no reconocidas:", urlsDudosas);
 
+  // Rol de cada dueño de carpeta; si no se puede saber, la imagen se protege
+  const snapUsr = await getDocs(collection(db, "usuarios"));
+  const rolPorUid = new Map(snapUsr.docs.map(u => [u.id, u.data().rol]));
+
   alAvanzar("Listando carpetas...");
   const raiz     = await listAll(ref(storage, "articulos"));
   const carpetas = await enLotes(raiz.prefixes, 10, p => listAll(p));
@@ -87,13 +100,21 @@ export async function analizarAlmacenamiento(alAvanzar = () => {}) {
   const archivos = await enLotes(items, 20, async item => {
     const meta = await getMetadata(item);
     if (++hechos % 20 === 0) alAvanzar(`Midiendo archivos... ${hechos}/${items.length}`);
-    const uso = usoPorRuta.get(item.fullPath);
+    const uso    = usoPorRuta.get(item.fullPath);
+    const creada = new Date(meta.timeCreated).getTime();
+    const dueno  = item.fullPath.split("/")[1];
+    const territorio = meta.customMetadata?.categoria === CATEGORIA_PROTEGIDA
+      || rolPorUid.get(dueno) === "editor"
+      || !rolPorUid.has(dueno)
+      || !Number.isFinite(creada)
+      || (creada >= VENTANA_SIN_ETIQUETA[0] && creada < VENTANA_SIN_ETIQUETA[1]);
     return {
       ruta:   item.fullPath,
       tamano: meta.size,
       fecha:  meta.timeCreated,
       estado: uso?.estado ?? null,
       titulo: uso?.titulo ?? null,
+      territorio,
     };
   });
 
@@ -101,13 +122,15 @@ export async function analizarAlmacenamiento(alAvanzar = () => {}) {
   const grupos = { publicado: 0, flujo: 0, archivado: 0, huerfana: 0 };
   const huerfanas = [];
   let recientesSinUso = 0;
+  let territorioSinUso = 0;
   for (const f of archivos) {
     if (f.estado === "publicado")      grupos.publicado += f.tamano;
     else if (f.estado === "archivado") grupos.archivado += f.tamano;
     else if (f.estado)                 grupos.flujo     += f.tamano;
     else {
       grupos.huerfana += f.tamano;
-      if (new Date(f.fecha).getTime() < limiteGracia) huerfanas.push(f);
+      if (f.territorio) territorioSinUso++;
+      else if (new Date(f.fecha).getTime() < limiteGracia) huerfanas.push(f);
       else recientesSinUso++;
     }
   }
@@ -118,6 +141,7 @@ export async function analizarAlmacenamiento(alAvanzar = () => {}) {
     archivos:   archivos.length,
     grupos,
     recientesSinUso,
+    territorioSinUso,
     mayores:    [...archivos].sort((a, b) => b.tamano - a.tamano).slice(0, 10),
     huerfanas:  urlsDudosas.length ? [] : huerfanas.sort((a, b) => b.tamano - a.tamano),
     urlsDudosas: urlsDudosas.length,

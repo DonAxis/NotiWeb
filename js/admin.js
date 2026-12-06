@@ -9,7 +9,8 @@ import { collection, doc, setDoc, updateDoc,
 import { escaparHTML, avisoSinConexion }         from "./utilidades.js";
 import { LIMITE_GRATIS, formatoTamano, ultimoAnalisis,
          analizarAlmacenamiento, eliminarHuerfanas,
-         filaArchivo, olvidarAnalisis }          from "./almacenamiento.js";
+         filaArchivo, olvidarAnalisis,
+         rutaDeURL }                             from "./almacenamiento.js?v=3";
 
 // --- PROTECCIÓN DE RUTA ---
 onAuthStateChanged(auth, async (usuario) => {
@@ -39,6 +40,7 @@ onAuthStateChanged(auth, async (usuario) => {
   cargarUsuarios();
   cargarVigias(usuario.uid);
   pintarResumenAlmacenamiento(ultimoAnalisis());
+  contarArchivadosRechazo();
 });
 
 // --- CERRAR SESIÓN ---
@@ -486,6 +488,9 @@ function pintarResumenAlmacenamiento(r) {
   if (r.urlsDudosas) {
     html += `<p style="font-size:0.82rem; color:var(--rojo); font-weight:700; margin-top:10px;">${r.urlsDudosas} imagen(es) de artículos tienen una dirección que no se reconoce. La limpieza queda bloqueada para no borrar algo en uso (detalle en la consola, F12).</p>`;
   }
+  if (r.territorioSinUso) {
+    html += `<p style="font-size:0.78rem; color:#00796b; font-weight:700; margin-top:8px;">${r.territorioSinUso} imagen(es) sin usar de Territorio estudiantil se conservan siempre (nunca se borran).</p>`;
+  }
   if (r.recientesSinUso) {
     html += `<p style="font-size:0.78rem; color:#888; margin-top:8px;">${r.recientesSinUso} imagen(es) sin usar de los últimos 7 días se respetan: pueden ser de un artículo que se está guardando.</p>`;
   }
@@ -518,6 +523,63 @@ document.getElementById("btn-analizar").addEventListener("click", async () => {
       : "Error al analizar. Intenta de nuevo.";
   } finally {
     btn.disabled = false;
+  }
+});
+
+// --- ARCHIVADOS POR RECHAZO ---
+// Rechazados que el escritor no corrigió en 30 días. Se eliminan solos a los 60; el admin puede
+// adelantarlo para liberar Storage: borra el artículo y luego sus imágenes (las de Territorio se conservan).
+let archivadosRechazo = [];
+
+async function contarArchivadosRechazo() {
+  const btn = document.getElementById("btn-eliminar-archivados");
+  try {
+    const snap = await getDocs(query(collection(db, "articulos"), where("estado", "==", "archivado")));
+    archivadosRechazo = snap.docs
+      .map(d => ({ id: d.id, datos: d.data() }))
+      .filter(a => a.datos.archivadoPorRechazo === true);
+  } catch (error) {
+    console.error(error);
+    archivadosRechazo = [];
+  }
+  btn.textContent   = `Eliminar ${archivadosRechazo.length} archivado(s) por rechazo y sus imágenes`;
+  btn.style.display = archivadosRechazo.length ? "inline-block" : "none";
+  btn.disabled      = false;
+}
+
+document.getElementById("btn-eliminar-archivados").addEventListener("click", async () => {
+  if (!archivadosRechazo.length) return;
+  const lista = archivadosRechazo.map(a => `- ${a.datos.titulo || "(sin título)"}`).join("\n");
+  if (!confirm(`¿Eliminar ${archivadosRechazo.length} artículo(s) rechazados y archivados, y sus imágenes?\n\n${lista}\n\nNo se puede deshacer. Las imágenes de Territorio estudiantil se conservan.`)) return;
+
+  const btn    = document.getElementById("btn-eliminar-archivados");
+  const estado = document.getElementById("almac-estado");
+  btn.disabled = true;
+  try {
+    const rutas = [];
+    let articulos = 0;
+    for (const { id, datos } of archivadosRechazo) {
+      estado.textContent = `Eliminando artículos... ${articulos}/${archivadosRechazo.length}`;
+      await deleteDoc(doc(db, "articulos", id));
+      articulos++;
+      for (const campo of ["imagenURL", "imagen2URL", "imagen3URL"]) {
+        const ruta = datos[campo] ? rutaDeURL(datos[campo]) : null;
+        if (ruta) rutas.push({ ruta });
+      }
+    }
+    // eliminarHuerfanas vuelve a analizar: solo borra las que ya nadie usa, de más de 7 días y que no sean de Territorio
+    const { borradas, liberado, fallos } = rutas.length
+      ? await eliminarHuerfanas(rutas, t => { estado.textContent = t; })
+      : { borradas: 0, liberado: 0, fallos: 0 };
+    const r = await analizarAlmacenamiento(t => { estado.textContent = t; });
+    pintarResumenAlmacenamiento(r);
+    estado.textContent = `Se eliminaron ${articulos} artículo(s) y ${borradas} imagen(es) (${formatoTamano(liberado)} liberados)` +
+      (fallos ? ` · ${fallos} imagen(es) no se pudieron borrar (ver consola)` : "") + ".";
+  } catch (error) {
+    console.error(error);
+    estado.textContent = `Se detuvo: ${error.message ?? "error al eliminar"}. Lo que no se borró sigue igual.`;
+  } finally {
+    contarArchivadosRechazo();
   }
 });
 

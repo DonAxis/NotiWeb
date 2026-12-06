@@ -5,12 +5,14 @@ import { storage }                               from "./firebase-storage.js";
 import { onAuthStateChanged, signOut }           from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { collection, doc, updateDoc, getDocs,
          getDoc, query, where, orderBy, addDoc,
-         deleteDoc, Timestamp }                  from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-lite.js";
+         deleteDoc, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-lite.js";
 import { ref, uploadBytes, getDownloadURL }      from "https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js";
 import { escaparHTML, urlSegura, renderContenido,
          nombreCategoria, optimizarImagen,
          avisoSinConexion }                      from "./utilidades.js";
 import { pintarLecturas }                        from "./interacciones.js";
+import { aplicarVencimientos, avisoVencimiento,
+         esArchivadoPorRechazo }                 from "./vencimientos.js?v=2";
 
 const MAX_DESTACADOS  = 5;
 // Límite del archivo elegido; antes de subir se optimiza con optimizarImagen()
@@ -64,8 +66,51 @@ function cargarTodo() {
   cargarPendientes();
   cargarAceptados();
   cargarPublicados("mundo");
-  cargarRechazados();
   cargarVidaEstudiantil();
+  // Primero vencimientos (30 días → archivado, 60 → eliminado) y luego las dos listas que afectan
+  aplicarVencimientosGlobal().finally(() => {
+    cargarRechazados();
+    cargarArchivados();
+  });
+}
+
+async function aplicarVencimientosGlobal() {
+  try {
+    const snap = await getDocs(query(
+      collection(db, "articulos"),
+      where("estado", "in", ["rechazado", "archivado"])
+    ));
+    await aplicarVencimientos(snap.docs.map(d => ({ id: d.id, datos: d.data() })));
+  } catch (error) {
+    console.warn("No se pudieron aplicar los vencimientos:", error);
+  }
+}
+
+async function cargarArchivados() {
+  if (rolActual !== "editor") return; // el admin no ve esta lista
+  const lista = document.getElementById("lista-archivados");
+  lista.innerHTML = "<p class='lista-vacia'>Cargando...</p>";
+  try {
+    const snap = await getDocs(query(
+      collection(db, "articulos"),
+      where("estado", "==", "archivado")
+    ));
+    // Los archivados de la vigía V003 (categorías obsoletas) no son de este flujo
+    const docs = snap.docs.filter(d => esArchivadoPorRechazo(d.data()));
+    if (!docs.length) {
+      lista.innerHTML = "<p class='lista-vacia'>Sin artículos archivados.</p>";
+      return;
+    }
+    lista.innerHTML = "";
+    docs.forEach(d => {
+      const datos = d.data();
+      const fecha = datos.fechaRechazado?.toDate().toLocaleDateString("es-MX") ?? "—";
+      lista.appendChild(crearFila(d.id, datos, fecha, "archivado"));
+    });
+  } catch (error) {
+    lista.innerHTML = "<p class='lista-vacia'>Error al cargar.</p>";
+    console.error(error);
+  }
 }
 
 // --- CERRAR SESIÓN ---
@@ -174,7 +219,9 @@ function crearFila(id, datos, fecha, estado) {
     aceptado:  `<span class="estado-aceptado">Aceptado</span>`,
     publicado: `<span class="estado-publicado">Publicado</span>`,
     rechazado: `<span class="estado-rechazado">Rechazado</span>`,
+    archivado: `<span class="estado-archivado">Archivado</span>`,
   };
+  const vence = estado === "rechazado" || estado === "archivado" ? avisoVencimiento(datos) : "";
 
   // Destacar solo alimenta "Te puede interesar", donde Territorio estudiantil no aparece
   const btnDestHTML = estado === "publicado" && !territorio ? `
@@ -187,6 +234,7 @@ function crearFila(id, datos, fecha, estado) {
     <div class="articulo-fila-info">
       <p class="articulo-fila-titulo">${escaparHTML(datos.titulo)}</p>
       <p class="articulo-fila-meta">${categoriaHTML} · ${fecha}${estado === "publicado" ? `<span data-lecturas="${escaparHTML(id)}"></span>` : ""}</p>
+      ${vence ? `<p class="aviso-vence${estado === "archivado" ? " aviso-vence-final" : ""}">${escaparHTML(vence.replace(" si no lo corriges", ""))}</p>` : ""}
     </div>
     ${badges[estado] ?? ""}
     ${btnDestHTML}`;
@@ -238,7 +286,7 @@ function abrirVista(id, datos, estado) {
     fechaTexto = "Sin publicar";
   }
 
-  const motivoHtml = estado === "rechazado" && datos.motivoRechazo
+  const motivoHtml = (estado === "rechazado" || estado === "archivado") && datos.motivoRechazo
     ? `<div class="aviso-rechazo-vista">
         <strong>Motivo del rechazo:</strong>
         <span>${escaparHTML(datos.motivoRechazo)}</span>
@@ -276,6 +324,9 @@ function abrirVista(id, datos, estado) {
   btnEditar.style.display   = estado === "aceptado"  ? "inline-block" : "none";
   btnRechazar.style.display = (estado === "borrador" || estado === "aceptado") ? "inline-block" : "none";
   btnDestacar.style.display = estado === "publicado" ? "inline-block" : "none";
+  // Renovar plazo: solo el editor (no el admin), en rechazados y archivados por rechazo
+  document.getElementById("btn-renovar").style.display =
+    (estado === "rechazado" || estado === "archivado") && rolActual === "editor" ? "inline-block" : "none";
   // Las reglas dejan al editor modificar aceptados y publicados, no pendientes
   document.getElementById("btn-encuadre").style.display =
     (estado === "aceptado" || estado === "publicado") && datos.imagenURL ? "inline-block" : "none";
@@ -570,6 +621,34 @@ document.getElementById("btn-guardar-encuadre").addEventListener("click", async 
     console.error(error);
   } finally {
     btn.disabled = false;
+  }
+});
+
+// --- RENOVAR PLAZO (rechazado o archivado por rechazo → rechazado con fecha de hoy) ---
+// La fecha de rechazo se sobrescribe a propósito: el contador vuelve a 30 días para archivar y 60 para eliminar
+document.getElementById("btn-renovar").addEventListener("click", async () => {
+  if (!articuloActual) return;
+  if (!confirm(`¿Renovar el plazo de "${articuloActual.datos.titulo}"?\n\nEl escritor tendrá otra vez 30 días antes de que se archive y 60 antes de que se elimine.`)) return;
+
+  const btn    = document.getElementById("btn-renovar");
+  const estado = document.getElementById("vista-estado");
+  btn.disabled       = true;
+  estado.style.color = "#555";
+  estado.textContent = "Renovando...";
+  try {
+    await updateDoc(doc(db, "articulos", articuloActual.id), {
+      estado:              "rechazado",
+      fechaRechazado:      serverTimestamp(),
+      archivadoPorRechazo: null,
+    });
+    estado.style.color = "green";
+    estado.textContent = "Plazo renovado.";
+    setTimeout(volverYRecargar, 800);
+  } catch (error) {
+    estado.style.color = "var(--rojo)";
+    estado.textContent = "Error. Intenta de nuevo.";
+    btn.disabled = false;
+    console.error(error);
   }
 });
 
@@ -927,11 +1006,12 @@ document.getElementById("btn-descargar-vida-imagen2").addEventListener("click", 
   if (vidaEnEdicion?.datos?.imagen2URL) descargarImagen(vidaEnEdicion.datos.imagen2URL, vidaEnEdicion.datos.titulo, "-imagen2");
 });
 
+// El editor solo sube imágenes de Territorio; la etiqueta impide que la limpieza del admin las borre
 async function subirImagenVida(original) {
   const archivo    = await optimizarImagen(original);
   const ruta       = `articulos/${uidActual}/${Date.now()}_${archivo.name}`;
   const storageRef = ref(storage, ruta);
-  await uploadBytes(storageRef, archivo);
+  await uploadBytes(storageRef, archivo, { customMetadata: { categoria: "vida_estudiantil" } });
   return getDownloadURL(storageRef);
 }
 

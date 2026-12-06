@@ -11,7 +11,7 @@
   <link rel="modulepreload" href="js/firebase.js">
   <link rel="modulepreload" href="js/firebase-auth.js">
   <link rel="modulepreload" href="js/firebase-storage.js">
-  <link rel="modulepreload" href="js/almacenamiento.js">
+  <link rel="modulepreload" href="js/almacenamiento.js?v=3">
   <link rel="modulepreload" href="js/utilidades.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-lite.js">
@@ -242,6 +242,7 @@
       <div class="almac-acciones">
         <button class="btn-vigia" id="btn-analizar">Analizar almacenamiento</button>
         <button class="btn-vigia" id="btn-limpiar" style="display:none; border-color:var(--rojo); color:var(--rojo);"></button>
+        <button class="btn-vigia" id="btn-eliminar-archivados" style="display:none; border-color:var(--rojo); color:var(--rojo);"></button>
         <span class="almac-estado" id="almac-estado"></span>
       </div>
 
@@ -298,6 +299,6 @@
 
   </main>
 
-  <script type="module" src="js/admin.js?v=3"></script>
+  <script type="module" src="js/admin.js?v=5"></script>
 </body>
 </html>

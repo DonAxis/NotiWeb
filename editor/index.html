@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Panel Editor — Gaceta ILB</title>
   <link rel="stylesheet" href="../css/estilos.css">
-  <link rel="stylesheet" href="../css/panel.css?v=4">
+  <link rel="stylesheet" href="../css/panel.css?v=5">
   <!-- Red lenta: abre conexiones y baja Firebase en paralelo, sin esperar la cadena de imports -->
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="modulepreload" href="../js/firebase.js">
@@ -119,6 +119,15 @@
         </div>
       </section>
 
+      <!-- Rechazados sin corregir en 30 días; se eliminan a los 60. Solo para el editor (no el admin) -->
+      <section class="seccion solo-editor">
+        <h2 class="seccion-titulo">ARCHIVADOS</h2>
+        <p class="campo-ayuda" style="margin-bottom:8px;">Rechazados que el escritor no corrigió en 30 días. Solo él puede retomarlos; si no, se eliminan a los 60 días.</p>
+        <div id="lista-archivados" class="lista-articulos">
+          <p class="lista-vacia">Cargando...</p>
+        </div>
+      </section>
+
       <section class="seccion">
         <h2 class="seccion-titulo">TERRITORIO ESTUDIANTIL</h2>
         <div id="lista-vida" class="lista-articulos">
@@ -142,6 +151,7 @@
         <button class="btn-secundario" id="btn-rechazar" style="display:none;">Rechazar…</button>
         <button class="btn-destacado"  id="btn-destacar" style="display:none;">☆ Destacar</button>
         <button class="btn-secundario solo-editor" id="btn-encuadre" style="display:none;">Ajustar encuadre</button>
+        <button class="btn-secundario solo-editor" id="btn-renovar"  style="display:none;">Renovar plazo</button>
         <p class="form-estado" id="vista-estado"></p>
       </div>
 
@@ -172,7 +182,7 @@
             <label for="edicion-imagen">Imagen de portada</label>
             <img id="edicion-previa" src="" alt="Portada actual" style="max-height:160px; display:block;">
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" id="btn-descargar-edicion-portada" class="btn-secundario" style="font-size:0.8rem; padding:5px 12px;">⬇ Descargar imagen actual</button>
+              <button type="button" id="btn-descargar-edicion-portada" class="btn-secundario" style="font-size:0.8rem; padding:5px 12px;">Descargar imagen actual</button>
             </div>
             <input type="file" id="edicion-imagen" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
             <p class="campo-ayuda">Reemplazar: JPG, PNG o WebP · Mín 600 × 400 px · Deja vacío para conservar la actual.</p>
@@ -182,7 +192,7 @@
             <label for="edicion-imagen2">Imagen del artículo <span style="font-weight:400; color:#888;">(opcional)</span></label>
             <img id="edicion-previa2" src="" alt="Imagen actual" style="max-height:160px; display:none;">
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" id="btn-descargar-edicion-imagen2" class="btn-secundario" style="display:none; font-size:0.8rem; padding:5px 12px;">⬇ Descargar imagen actual</button>
+              <button type="button" id="btn-descargar-edicion-imagen2" class="btn-secundario" style="display:none; font-size:0.8rem; padding:5px 12px;">Descargar imagen actual</button>
             </div>
             <input type="file" id="edicion-imagen2" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
             <p class="campo-ayuda">Reemplazar o agregar · Deja vacío para conservar la actual.</p>
@@ -234,7 +244,7 @@
             <p id="error-vida-imagen" class="campo-error"></p>
             <div id="vida-previa-contenedor" style="display:none;">
               <img id="vida-previa" src="" alt="Vista previa portada" style="max-height:160px; margin-top:8px; display:block;">
-              <button type="button" id="btn-descargar-vida-portada" class="btn-secundario solo-editor" style="display:none; margin-top:8px; font-size:0.8rem; padding:5px 12px;">⬇ Descargar imagen actual</button>
+              <button type="button" id="btn-descargar-vida-portada" class="btn-secundario solo-editor" style="display:none; margin-top:8px; font-size:0.8rem; padding:5px 12px;">Descargar imagen actual</button>
               <button type="button" id="btn-quitar-vida-portada" class="btn-secundario solo-editor" style="display:none; margin-top:8px; font-size:0.8rem; padding:5px 12px;">Quitar portada</button>
             </div>
           </div>
@@ -251,7 +261,7 @@
             <p id="error-vida-imagen2" class="campo-error"></p>
             <div id="vida-previa2-contenedor" style="display:none;">
               <img id="vida-previa2" src="" alt="Vista previa" style="max-height:160px; margin-top:8px; display:block;">
-              <button type="button" id="btn-descargar-vida-imagen2" class="btn-secundario solo-editor" style="display:none; margin-top:8px; font-size:0.8rem; padding:5px 12px;">⬇ Descargar imagen actual</button>
+              <button type="button" id="btn-descargar-vida-imagen2" class="btn-secundario solo-editor" style="display:none; margin-top:8px; font-size:0.8rem; padding:5px 12px;">Descargar imagen actual</button>
               <button type="button" id="btn-quitar-vida-imagen2" class="btn-secundario solo-editor" style="display:none; margin-top:8px; font-size:0.8rem; padding:5px 12px;">Quitar imagen</button>
             </div>
           </div>
@@ -273,6 +283,6 @@
 
   </main>
 
-  <script type="module" src="../js/editor.js?v=8"></script>
+  <script type="module" src="../js/editor.js?v=12"></script>
 </body>
 </html>
