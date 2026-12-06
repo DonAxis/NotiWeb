@@ -583,14 +583,16 @@ a {
   color: var(--rojo);
 }
 
+/* Sin altura fija: con 9 noticias (3 filas) cada tarjeta quedaba de ~60 px de alto.
+   Cada tarjeta mide 7:5, la proporción "Grande" del encuadre del editor */
 .mundo-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--gap);
-  height: 220px;
 }
 
 .mundo-tarjeta {
+  aspect-ratio: 7 / 5;
   position: relative;
   overflow: hidden;
   background-size: cover;
