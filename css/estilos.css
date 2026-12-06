@@ -740,10 +740,10 @@ a {
   border-color: var(--rojo);
 }
 
-/* INFORMÁTICA: reutiliza las zonas de Ocio. Anchos = columnas de img/informatica.webp (1408 px de ancho;
-   líneas naranjas en x = 275, 564, 848, 1132). Si se cambia la imagen, medir de nuevo. */
+/* INFORMÁTICA: reutiliza las zonas de Ocio. Anchos = columnas de img/informatica.webp (1600×791;
+   líneas naranjas en x = 330, 652, 968, 1283). Si se cambia la imagen, medir de nuevo. */
 .zonas-informatica {
-  grid-template-columns: 275fr 289fr 284fr 284fr 276fr;
+  grid-template-columns: 330fr 322fr 316fr 315fr 317fr;
 }
 .zonas-informatica .ocio-zona { border-right: none; } /* la imagen ya trae sus separadores */
 .zonas-informatica .ocio-zona-label {
