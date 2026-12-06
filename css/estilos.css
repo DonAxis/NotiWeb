@@ -745,8 +745,19 @@ a {
 .zonas-informatica {
   grid-template-columns: 330fr 322fr 316fr 315fr 317fr;
 }
-.zonas-informatica .ocio-zona { border-right: none; } /* la imagen ya trae sus separadores */
+.zonas-informatica .ocio-zona {
+  position: relative;
+  border-right: none; /* la imagen ya trae sus separadores */
+}
+/* Etiqueta justo debajo del ícono: los íconos terminan al ~37 % de la altura de la imagen */
 .zonas-informatica .ocio-zona-label {
+  position: absolute;
+  top: 41%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 8px);
   text-align: center;
   line-height: 1.25;
 }
@@ -788,7 +799,6 @@ a {
    ===================== */
 @media (max-width: 600px) {
   /* Informática en celular: 5 columnas de ~70 px; etiquetas chicas que pueden partirse en 2 líneas */
-  .zonas-informatica .ocio-zona { padding: 0 2px 6px; }
   .zonas-informatica .ocio-zona-label {
     font-size: 0.56rem;
     letter-spacing: 0;
