@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gaceta ILB</title>
-  <link rel="stylesheet" href="css/estilos.css?v=7">
+  <link rel="stylesheet" href="css/estilos.css?v=8">
   <!-- Red lenta: abre conexiones y baja Firebase en paralelo, sin esperar la cadena de imports -->
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://firebasestorage.googleapis.com">
@@ -129,13 +129,24 @@
       <!-- INFORMÁTICA -->
       <div class="explorar-panel explorar-panel-oculto" id="panel-informatica">
         <div class="mapa-contenedor">
-          <img class="mapa-imagen" loading="lazy" decoding="async" src="img/informatica.webp" width="1600" height="800" alt="Informática">
-          <div class="subcats-overlay">
-            <button class="subcat-btn" data-cat="informatica" data-sub="hardware">Hardware</button>
-            <button class="subcat-btn" data-cat="informatica" data-sub="software">Software</button>
-            <button class="subcat-btn" data-cat="informatica" data-sub="redes">Redes</button>
-            <button class="subcat-btn" data-cat="informatica" data-sub="ia">Inteligencia Artificial</button>
-            <button class="subcat-btn" data-cat="informatica" data-sub="ciberseguridad">Ciberseguridad</button>
+          <img class="mapa-imagen" loading="lazy" decoding="async" src="img/informatica.webp?v=2" width="1408" height="736" alt="Informática">
+          <!-- 5 zonas alineadas con las columnas de la imagen (chip, código, red, cerebro, escudo) -->
+          <div class="ocio-overlay zonas-informatica">
+            <button class="ocio-zona" data-cat="informatica" data-sub="hardware">
+              <span class="ocio-zona-label">Hardware</span>
+            </button>
+            <button class="ocio-zona" data-cat="informatica" data-sub="software">
+              <span class="ocio-zona-label">Software</span>
+            </button>
+            <button class="ocio-zona" data-cat="informatica" data-sub="redes">
+              <span class="ocio-zona-label">Redes</span>
+            </button>
+            <button class="ocio-zona" data-cat="informatica" data-sub="ia">
+              <span class="ocio-zona-label">Inteligencia Artificial</span>
+            </button>
+            <button class="ocio-zona" data-cat="informatica" data-sub="ciberseguridad">
+              <span class="ocio-zona-label">Ciberseguridad</span>
+            </button>
           </div>
           <p class="mapa-instruccion">Selecciona una subcategoría para ver artículos</p>
         </div>
